@@ -1,12 +1,23 @@
 /**
  * /shop and /shop/<slug> — server-side store ordering by visitor country (cf-ipcountry),
  * the FIRSTSALES50 Etsy sale banner/strikethrough price, ?from pass-through on the
- * /shop hub's two store-wide links (Rhodey's source read, ledger #102), and the
- * Pinterest Ads conversion tag (Luis's Pinterest Ads launch, ledger #105).
+ * /shop hub's two store-wide links (Rhodey's source read, ledger #102), the Pinterest
+ * Ads conversion tag (Luis's Pinterest Ads launch, ledger #105), and — N1123-U-MEASURE,
+ * agenda item 3, Ruling 40 item 4 — ?from pass-through on each product page's own two
+ * buy buttons plus a buy-button click counter.
  *
  * SALE config lives in functions/_middleware.js (one source for the site-wide banner
  * and the per-card sale line here). SALE.active (per-card price) stays HELD false until
  * the Etsy and Payhip sale rounding is read off live listings and Edith passes it.
+ *
+ * MEASURE notes: no layout change, no new visible element — a query-param rewrite on
+ * the two existing buy__btn hrefs and one inline click listener appended to <head>.
+ * Etsy's utm_source actually drives their own analytics; Payhip has no URL-parameter
+ * attribution (same finding as the hub pass-through above, payhip-read-2026-10-28.md),
+ * so its ?from is carried through for the click-counter record only, not for Payhip's
+ * own reporting. The counter needs a KV namespace bound as BUY_CLICKS in the Pages
+ * project settings before this can go live — that bind is a deploy-time step for
+ * whoever runs Edith's [ARM], not something this branch can create from the repo.
  */
 import { SALE, saleOpen } from '../_middleware.js';
 
@@ -97,6 +108,73 @@ function applyHubPassThrough(res, fromValue) {
           'href',
           `https://calmkept.etsy.com?utm_source=${encodeURIComponent(fromValue)}&utm_medium=referral&utm_campaign=shop_hub`
         );
+      },
+    })
+    .transform(res);
+}
+
+// Product-page pass-through: a product page's own two buy buttons (not the hub's)
+// carry the visitor's ?from on to the store, same scheme as applyHubPassThrough.
+function applyProductFromPassThrough(res, fromValue, slug) {
+  const campaign = `product_${slug}`;
+  return new HTMLRewriter()
+    .on('a[data-store="etsy"]', {
+      element(el) {
+        const href = el.getAttribute('href');
+        if (!href) return;
+        const sep = href.includes('?') ? '&' : '?';
+        el.setAttribute(
+          'href',
+          `${href}${sep}utm_source=${encodeURIComponent(fromValue)}&utm_medium=referral&utm_campaign=${campaign}`
+        );
+      },
+    })
+    .on('a[data-store="payhip"]', {
+      element(el) {
+        const href = el.getAttribute('href');
+        if (!href) return;
+        const sep = href.includes('?') ? '&' : '?';
+        el.setAttribute(
+          'href',
+          `${href}${sep}utm_source=${encodeURIComponent(fromValue)}&utm_medium=referral&utm_campaign=${campaign}`
+        );
+      },
+    })
+    .transform(res);
+}
+
+// Buy-button click counter: one inline listener, appended to <head>, fires a
+// sendBeacon to /api/click on any click inside a buy button — never blocks or
+// delays the outbound navigation. Degrades silently with JS off (no count, link
+// still works). slug is the current product's own path segment, not the visitor's.
+function clickCounterScript(slug) {
+  return `<script>
+document.addEventListener('click', function (ev) {
+  var el = ev.target.closest('a[data-store]');
+  if (!el) return;
+  var store = el.getAttribute('data-store');
+  if (!store) return;
+  var params = new URLSearchParams();
+  params.set('slug', ${JSON.stringify(slug)});
+  params.set('store', store);
+  var from = new URLSearchParams(location.search).get('from');
+  if (from) params.set('from', from);
+  try {
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon('/api/click', params);
+    } else {
+      fetch('/api/click', { method: 'POST', body: params, keepalive: true });
+    }
+  } catch (e) {}
+}, { capture: true });
+</script>`;
+}
+
+function applyClickCounterScript(res, slug) {
+  return new HTMLRewriter()
+    .on('head', {
+      element(el) {
+        el.append(clickCounterScript(slug), { html: true });
       },
     })
     .transform(res);
@@ -198,6 +276,16 @@ export async function onRequest(context) {
     if (c === 'US' && PINTEREST_TAG_ID !== 'PENDING_TAG_ID') {
       res = await applyPinterestTag(res, context.request.cf?.regionCode);
     }
+  }
+
+  const productSlugMatch = path.match(/^\/shop\/([a-z0-9-]+)\/?$/);
+  if (productSlugMatch) {
+    const slug = productSlugMatch[1];
+    const from = url.searchParams.get('from');
+    if (from) {
+      res = applyProductFromPassThrough(res, from, slug);
+    }
+    res = applyClickCounterScript(res, slug);
   }
 
   if (!c || c === 'XX' || c === 'T1' || c === 'US') return res;
