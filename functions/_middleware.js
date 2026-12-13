@@ -44,8 +44,36 @@ function bannerHtml() {
   return `<div class="sale-banner" role="note" style="background:#5F6F54;color:#F5EDDB;text-align:center;padding:10px 16px;font-size:15px;line-height:1.4;">${bannerText()}</div>`;
 }
 
+/**
+ * N1213-F-SITE99 (Luis 13:58 / 14:04, Edith N1213-E-PRICE99 item 1 and addendum 2):
+ * one line on /shop and /free, for US visitors only (cf-ipcountry === 'US'; any other
+ * or missing country gets no banner, so /uk, /au and /ca visitors see no figure).
+ * Words are Edith's item 1, line from Pepper N1213-P-CHANNELS99 section 3. No end date,
+ * no former price. To take it down on the day Luis changes the price: banner: false.
+ */
+export const PRICE99 = { banner: true };
+
+const PRICE99_STYLE = 'background:#5F6F54;color:#F5EDDB;text-align:center;padding:10px 16px;font-size:15px;line-height:1.4;';
+
+export function price99BannerHtml(path, country) {
+  if (!PRICE99.banner || country !== 'US') return null;
+  const p = path.replace(/\.html$/, '').replace(/\/+$/, '') || '/';
+  let shop;
+  if (p === '/shop') shop = 'the shop';
+  else if (p === '/free') shop = '<a href="/shop?from=free" style="color:#F5EDDB;text-decoration:underline;">the shop</a>';
+  else return null;
+  return `<div class="price-banner" role="note" style="${PRICE99_STYLE}">Happy holidays. Every printable in ${shop} is $0.99. Thank you for helping a small shop grow.</div>`;
+}
+
 export async function onRequest(context) {
-  const res = await context.next();
+  const res0 = await context.next();
+  const type0 = res0.headers.get('content-type') || '';
+  const banner99 = type0.includes('text/html')
+    ? price99BannerHtml(new URL(context.request.url).pathname, context.request.headers.get('cf-ipcountry'))
+    : null;
+  const res = banner99
+    ? new HTMLRewriter().on('body', { element(el) { el.prepend(banner99, { html: true }); } }).transform(res0)
+    : res0;
   if (!SALE.banner || !saleOpen()) return res;
   const type = res.headers.get('content-type') || '';
   if (!type.includes('text/html')) return res;
