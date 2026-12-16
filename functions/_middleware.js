@@ -54,6 +54,9 @@ function bannerHtml() {
 export const PRICE99 = { banner: true };
 
 const PRICE99_STYLE = 'background:#5F6F54;color:#F5EDDB;text-align:center;padding:10px 16px;font-size:15px;line-height:1.4;';
+// N1216-J-F-BANNER2X (Luis 19:42 via Cowork, root l.10785; Edith order (b), gate l.28534): the
+// figure reads largest and first. Size and placement only; the sentence stays word for word.
+const PRICE99_FIGURE_STYLE = 'font-size:34px;font-weight:700;line-height:1;';
 
 export function price99BannerHtml(path, country) {
   if (!PRICE99.banner || country !== 'US') return null;
@@ -62,7 +65,7 @@ export function price99BannerHtml(path, country) {
   if (p === '/shop') shop = 'the shop';
   else if (p === '/free') shop = '<a href="/shop?from=free" style="color:#F5EDDB;text-decoration:underline;">the shop</a>';
   else return null;
-  return `<div class="price-banner" role="note" style="${PRICE99_STYLE}">Happy holidays. Every printable in ${shop} is $0.99. Thank you for helping a small shop grow.</div>`;
+  return `<div class="price-banner" role="note" style="${PRICE99_STYLE}">Happy holidays. Every printable in ${shop} is <span style="${PRICE99_FIGURE_STYLE}">$0.99</span>. Thank you for helping a small shop grow.</div>`;
 }
 
 export async function onRequest(context) {
