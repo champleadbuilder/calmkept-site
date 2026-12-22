@@ -51,7 +51,7 @@ function bannerHtml() {
  * Words are Edith's item 1, line from Pepper N1213-P-CHANNELS99 section 3. No end date,
  * no former price. To take it down on the day Luis changes the price: banner: false.
  */
-export const PRICE99 = { banner: true };
+export const PRICE99 = { banner: false };
 
 const PRICE99_STYLE = 'background:#5F6F54;color:#F5EDDB;text-align:center;padding:10px 16px;font-size:15px;line-height:1.4;';
 // N1216-J-F-BANNER2X (Luis 19:42 via Cowork, root l.10785; Edith order (b), gate l.28534): the
