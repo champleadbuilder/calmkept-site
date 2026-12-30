@@ -89,6 +89,12 @@ svg {
   display: block;
 }
 
+video {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
 a {
   color: var(--sage-dark);
   text-decoration: none;
