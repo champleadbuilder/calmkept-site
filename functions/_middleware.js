@@ -69,6 +69,9 @@ export function price99BannerHtml(path, country) {
 }
 
 export async function onRequest(context) {
+  if (/^\/planners\/?$/.test(new URL(context.request.url).pathname)) {
+    return new Response(null, { status: 302, headers: { Location: '/shop?from=tiktok' } });
+  }
   const res0 = await context.next();
   const type0 = res0.headers.get('content-type') || '';
   const banner99 = type0.includes('text/html')
